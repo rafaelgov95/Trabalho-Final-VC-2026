@@ -1,0 +1,23 @@
+{
+    "swin_v2_s": {
+        "best_val_acc": 72.37026647966339,
+        "test_acc_no_tta": 73.492286115007,
+        "test_acc_tta": 73.91304347826086,
+        "test_acc_swa_tta": 21.598877980364655
+    },
+    "convnext_base": {
+        "best_val_acc": 98.45722300140253,
+        "test_acc_no_tta": 98.03646563814866,
+        "test_acc_tta": 98.73772791023842,
+        "test_acc_swa_tta": 98.59747545582047
+    },
+    "efficientnet_v2_m": {
+        "best_val_acc": 98.17671809256662,
+        "test_acc_no_tta": 98.17671809256662,
+        "test_acc_tta": 98.31697054698458,
+        "test_acc_swa_tta": 98.59747545582047
+    },
+    "ensemble_best_tta": 98.87798036465638,
+    "ensemble_swa_tta": 98.59747545582047,
+    "ensemble_all_tta": 99.01823281907434
+}

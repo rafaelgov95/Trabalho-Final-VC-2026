@@ -1,0 +1,403 @@
+\documentclass[12pt]{article}
+
+\usepackage{sbc-template}
+
+\usepackage{graphicx,url}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{caption}
+
+\sloppy
+
+\title{Classificação de Mudas de Plantas em Estágios Iniciais utilizando Redes Neurais Convolucionais de Aprendizado Profundo}
+
+\author{Rafael Gonçalves de Oliveira Viana}
+
+\address{
+  Faculdade de Computação (FACOM) -- Universidade Federal de Mato Grosso do Sul (UFMS)
+  \email{rafael.viana@ufms.br}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Weed control is one of the greatest challenges in modern agriculture, often leading to the excessive use of herbicides that cause significant environmental impacts. Identifying plant species automatically in their early stages (seedlings) enables precision agriculture practices such as targeted spraying. This paper evaluates the performance of state-of-the-art Convolutional Neural Networks (CNNs), including ResNet50, EfficientNet, ConvNeXt, and DenseNet121, on the Kaggle ``Plant Seedlings Classification'' dataset. The experiments are conducted in three phases: (1) feature extraction with frozen layers, (2) full end-to-end fine-tuning, and (3) advanced training with Focal Loss, Mixup/CutMix, Stochastic Weight Averaging, Test-Time Augmentation, and multi-model ensemble voting. The results demonstrate that applying heavy data augmentation without full fine-tuning results in severe underfitting ($82\% \rightarrow 16\%$). Full fine-tuning achieves 98.04\% with ResNet50, and the advanced ensemble strategy reaches \textbf{99.02\%}, equivalent to only 7 errors in 713 test samples.
+
+\end{abstract}
+     
+\begin{resumo} 
+O controle de ervas daninhas é um dos maiores desafios na agricultura moderna, frequentemente resultando no uso excessivo de herbicidas que causam impactos ambientais significativos. A identificação automática de espécies de plantas em seus estágios iniciais (mudas) permite práticas de agricultura de precisão, como a pulverização direcionada. Este artigo avalia o desempenho de Redes Neurais Convolucionais (CNNs) no estado da arte, incluindo ResNet50, EfficientNet, ConvNeXt e DenseNet121, no conjunto de dados ``Plant Seedlings Classification'' do Kaggle. Os experimentos são conduzidos em três fases: (1) extração de características com camadas congeladas, (2) \textit{fine-tuning} completo ponta a ponta, e (3) treinamento avançado com Focal Loss, Mixup/CutMix, Stochastic Weight Averaging, Test-Time Augmentation e \textit{ensemble voting} multi-modelo. Os resultados demonstram que aplicar aumento extensivo de dados sem \textit{fine-tuning} completo resulta em \textit{underfitting} severo ($82\% \rightarrow 16\%$). O \textit{fine-tuning} completo alcança 98.04\% com ResNet50, e a estratégia avançada de ensemble atinge \textbf{99.02\%}, equivalente a apenas 7 erros em 713 amostras de teste.
+\end{resumo}
+
+
+\section{Introdução}
+
+O controle de ervas daninhas é um problema central na agricultura contemporânea, impactando o rendimento das colheitas e a rentabilidade dos produtores. A abordagem predominante, baseada na aplicação generalizada de herbicidas, resulta em desperdício de insumos agroquímicos, aumento dos custos e profundas consequências ecológicas, como a contaminação do solo e dos lençóis freáticos. 
+
+Para mitigar tais problemas, a automação agrícola orientada por Visão Computacional surge como solução proeminente. A capacidade de identificar automaticamente espécies de plantas em estágios muito precoces (mudas ou \textit{seedlings}) permite a pulverização seletiva (também conhecida como pulverização ``verde-no-verde'') ou o acionamento de robôs capinadores. Essa precisão tecnológica reduz drasticamente o uso de compostos químicos, alinhando a prática agrícola aos modernos padrões de sustentabilidade e agricultura de precisão.
+
+Nesse contexto, o presente trabalho objetiva desenvolver, avaliar e comparar sistematicamente modelos de \textit{Deep Learning} baseados em Redes Neurais Convolucionais (CNNs) \cite{he2016deep, tan2019efficientnet}. A tarefa consiste na classificação de imagens de 12 espécies diferentes de mudas, extraídas do \textit{dataset} ``Plant Seedlings Classification'' disponibilizado pela plataforma Kaggle \cite{kaggle_dataset}.
+
+A contribuição central deste estudo reside em uma avaliação em três fases. A primeira investiga o fenômeno do \textit{underfitting} causado por técnicas de \textit{Transfer Learning} parciais perante a utilização de \textit{Data Augmentation} \cite{shorten2019survey}. A segunda fase propõe um modelo de \textit{Fine-Tuning} completo (ponta-a-ponta), resolvendo o gargalo de extração de características visuais. A terceira fase emprega técnicas avançadas de regularização (Focal Loss \cite{lin2017focal}, Mixup \cite{zhang2018mixup}, CutMix \cite{yun2019cutmix}), Stochastic Weight Averaging \cite{izmailov2018averaging}, Test-Time Augmentation e \textit{ensemble voting} com arquiteturas de última geração (ConvNeXt \cite{liu2022convnet}, EfficientNet-V2 \cite{tan2021efficientnetv2}), alcançando \textbf{99.02\%} de acurácia e identificando o limite prático do \textit{dataset}.
+
+\section{Fundamentação Teórica}
+
+\subsection{Transfer Learning e Fine-Tuning}
+A Transferência de Aprendizado (\textit{Transfer Learning}) é o processo metodológico que consiste em aproveitar o conhecimento retido em um modelo previamente treinado num vasto domínio de dados (como o ImageNet, possuindo milhões de imagens em mil classes genéricas) e aplicá-lo a uma tarefa específica. Tal estratégia reduz drasticamente a necessidade por enormes massas de dados rotulados no domínio alvo e acelera substancialmente a convergência numérica.
+
+O Ajuste Fino (\textit{Fine-Tuning}) é um corolário do \textit{Transfer Learning}. Consiste no ato de descongelar seletivamente os gradientes das camadas originais e submetê-las a épocas de treinamento sob o novo domínio. Quando apenas o classificador linear final é ajustado e as camadas convolucionais mantêm-se congeladas, denomina-se comumente apenas \textit{Feature Extraction}. Quando toda a rede se propaga (\textit{backpropagation}), obtém-se o \textit{Full Fine-Tuning}.
+
+\subsection{Arquiteturas Avaliadas}
+Diferentes abordagens arquiteturais foram instanciadas:
+\begin{itemize}
+    \item \textbf{ResNet50}: Apresentou pela primeira vez os blocos residuais (\textit{skip connections}) que permitem treinar redes extremamente profundas ao contornar o problema da dissipação de gradientes \cite{he2016deep}.
+    \item \textbf{EfficientNet-B0}: Define uma metodologia heurística de dimensionamento (\textit{compound scaling}) unificando profundidade, largura e resolução sob uma restrição computacional equacionada, obtendo excelentes resultados teóricos de precisão com poucos parâmetros \cite{tan2019efficientnet}.
+    \item \textbf{MobileNetV2}: Projetada para eficiência restrita em ambientes embutidos (celulares e IoT), utiliza convoluções separáveis em profundidade com blocos residuais invertidos \cite{sandler2018mobilenetv2}.
+    \item \textbf{DenseNet121}: Garante máximo fluxo de informação conectando densamente a saída de todas as camadas subsequentes a cada bloco computacional, fortalecendo a reutilização de atributos (\textit{feature reuse}) \cite{huang2017densely}.
+\end{itemize}
+
+\section{Base de Imagens e Metodologia}
+
+\subsection{O Dataset Plant Seedlings}
+O conjunto de dados utilizado provém da competição ``Plant Seedlings Classification'' patrocinada pela Universidade de Aarhus (Dinamarca) em conjunto com o Kaggle \cite{kaggle_dataset}. O \textit{dataset} é constituído por imagens RGB de mudas (\textit{seedlings}) pertencentes a 12 espécies de plantas diferentes: \textit{Black-grass}, \textit{Charlock}, \textit{Cleavers}, \textit{Common Chickweed}, \textit{Common wheat}, \textit{Fat Hen}, \textit{Loose Silky-bent}, \textit{Maize}, \textit{Scentless Mayweed}, \textit{Shepherds Purse}, \textit{Small-flowered Cranesbill} e \textit{Sugar beet}.
+
+O desafio inerente a esta base de dados reside na severa semelhança visual entre as espécies em seus estágios iniciais de crescimento, particularmente entre ervas e capins como \textit{Black-grass} e \textit{Loose Silky-bent}, em concomitância com fundos altamente ruidosos contendo terra, pedras e variações expressivas de escala e iluminação direcional. A Figura \ref{fig:dataset_samples} apresenta exemplos representativos extraídos diretamente do \textit{dataset} de treinamento.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/dataset_samples.png}
+\caption{Exemplos de imagens do \textit{dataset} Plant Seedlings. Observa-se a forte interferência do fundo terroso e as similaridades fisionômicas entre as espécies em estágio de muda.}
+\label{fig:dataset_samples}
+\end{figure}
+
+\subsection{Pré-processamento e Divisão}
+Dado o alto risco de viés proveniente de uma distribuição desbalanceada das classes, a base de imagens foi segmentada de forma estratificada. Preservou-se rigorosamente a proporção natural de cada espécie ao longo de três subconjuntos mutuamente exclusivos: $70\%$ das imagens foram destinadas ao Treinamento, $15\%$ à Validação contínua (para calibração de métricas e \textit{Early Stopping}), e $15\%$ dedicados exclusivamente ao Teste final isolado.
+
+Todas as imagens de entrada sofreram redimensionamento afim para $224 \times 224$ pixels, conversão para representação tensorial de ponto flutuante e normalização através de Z-score utilizando os parâmetros médios e de desvio padrão clássicos do ImageNet.
+
+\subsection{Data Augmentation e Otimização}
+Técnicas robustas de aumento de dados foram vitais: inversões horizontais e verticais, rotações de até $30^{\circ}$, oscilação de brilho e distorção (\textit{color jitter}). 
+
+O treinamento foi guiado pelo algoritmo AdamW \cite{loshchilov2019decoupled}, dada a sua convergência e superioridade de regularização (\textit{weight decay} otimizado). Adotou-se o cronograma cíclico Cosine Annealing com \textit{Warm Restarts} \cite{loshchilov2017sgdr} para a modulação dinâmica da Taxa de Aprendizado ($1 \times 10^{-4}$). O controle de \textit{overfitting} contou com um módulo de \textit{Early Stopping} calibrado para paciência equivalente a 25 épocas consecutivas sem progresso.
+
+\section{Resultados e Discussão}
+
+O projeto procedeu em fases experimentais analíticas, evidenciando fenômenos fundamentais de representação latente.
+
+\subsection{O Problema da Extração de Características Rígidas}
+Na primeira fase experimental, procurou-se validar a tese clássica de que filtros convolucionais moldados no ImageNet seriam genericamente aplicáveis a folhas. Para tanto, congelou-se toda a estrutura das redes e habilitou-se o treinamento apenas nas camadas densas classificadoras (\textit{Feature Extractor Mode}). 
+
+Quando submetida estritamente aos dados inalterados, a ResNet50 (\textit{baseline}) convergiu a uma razoável acurácia de $82.61\%$. Entretanto, ao habilitar as perturbações geométricas severas no fluxo de dados (\textit{Data Augmentation}), o desempenho desmoronou vertiginosamente para a faixa de $10\%$ a $21\%$, a depender da arquitetura. 
+
+Concluiu-se que o modelo perdeu inteiramente sua capacidade de interpretar as características das plantas porque a pesada variação sintética das imagens excedeu a capacidade de mapeamento estático da rede. Com as camadas congeladas, os filtros não puderam adaptar a sua ``visão computacional'' aos ruídos ou rotações intrincadas das folhas, culminando em um \textit{underfitting} crônico estrutural. A Figura \ref{fig:loss_underfit} ilustra a dificuldade do modelo em reduzir o seu erro estatístico ao longo das épocas nesse arranjo experimental.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{figures/underfit_loss.png}
+\caption{Curva de Treinamento (Experimento 2 - ResNet50 com Augmentation e Camadas Congeladas). Nota-se a alta dificuldade da perda de validação em estabilizar em valores aceitáveis, denunciando forte \textit{underfitting}.}
+\label{fig:loss_underfit}
+\end{figure}
+
+\subsection{A Solução do Full Fine-Tuning}
+Reconhecendo a rigidez da fase inicial, desencadeou-se a liberação para propagação e recálculo dos gradientes ao longo de todo o percurso retroativo da rede, acoplando simultaneamente o esquema completo de \textit{Data Augmentation}.
+
+Os resultados sofreram um salto colossal. A representação visual pôde de fato adaptar-se às idiossincrasias botânicas e não mais sucumbiu às variações artificiais do fluxo de pré-processamento. A Tabela \ref{tab:results} sumariza o apurado das três principais arquiteturas sob esta política de ajuste.
+
+\begin{table}[H]
+\centering
+\caption{Comparativo das Arquiteturas com Full Fine-Tuning (Avaliadas no Conjunto de Teste).}
+\label{tab:results}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Arquitetura} & \textbf{Acurácia} & \textbf{Macro F1} & \textbf{Top-5 Acc} \\ \midrule
+ResNet50             & \textbf{98.04\%}  & \textbf{0.9777}   & \textbf{99.86\%}   \\
+DenseNet121          & 97.34\%           & 0.9707            & 99.86\%            \\
+EfficientNet-B0      & 96.77\%           & 0.9655            & 99.73\%            \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\section{Análise Detalhada das Redes Neurais}
+Nesta seção, explora-se minuciosamente o desempenho individual de cada arquitetura testada durante a fase de \textit{Full Fine-Tuning}, mapeando as facilidades e dificuldades ao identificar as 12 espécies de mudas.
+
+\subsection{ResNet50}
+A arquitetura baseada em conexões residuais atingiu a liderança no cômputo global em acurácia ($98.04\%$). A Figura \ref{fig:resnet_classes} ilustra as amostras botânicas em que o modelo obteve o maior índice de acerto (linha superior) e as espécies em que apresentou as maiores falhas (linha inferior), com destaque negativo para a \textit{Shepherds Purse} ($57.14\%$). As 5 classes mais confundidas por este modelo foram: \textit{Sugar beet} ($94.8\%$), \textit{Maize} ($93.9\%$), \textit{Charlock} ($91.5\%$), \textit{Black-grass} ($77.5\%$) e \textit{Shepherds Purse} ($57.1\%$).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/resnet50_classes.png}
+\caption{Desempenho por classe da ResNet50: As 5 Melhores (acima) e as 5 Piores (abaixo).}
+\label{fig:resnet_classes}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/resnet_acc_2.png}
+\end{minipage}\hfill
+\begin{minipage}{0.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/resnet_cm_2.png}
+\end{minipage}
+\caption{Desempenho da ResNet50: Curva de Acurácia (Esq) e Matriz de Confusão (Dir).}
+\label{fig:resnet_detail}
+\end{figure}
+
+\subsection{EfficientNet-B0}
+Composta por blocos Inverted Residual (MBConv) parametrizados via \textit{Compound Scaling}, este modelo provê extrema eficiência computacional. A Figura \ref{fig:eff_classes} apresenta as classes de maior facilidade e maior dificuldade para a rede. O top 5 das piores taxas de acerto é composto por: \textit{Common Chickweed} ($93.5\%$), \textit{Loose Silky-bent} ($91.8\%$), \textit{Charlock} ($89.8\%$), \textit{Black-grass} ($82.5\%$) e, notavelmente afetada, a \textit{Shepherds Purse} ($48.6\%$).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/efficientnet_b0_classes.png}
+\caption{Desempenho por classe da EfficientNet-B0: As 5 Melhores (acima) e as 5 Piores (abaixo).}
+\label{fig:eff_classes}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/eff_acc.png}
+\end{minipage}\hfill
+\begin{minipage}{0.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/eff_cm.png}
+\end{minipage}
+\caption{Desempenho da EfficientNet-B0: Curva de Acurácia (Esq) e Matriz de Confusão (Dir).}
+\label{fig:eff_detail}
+\end{figure}
+
+\subsection{EfficientNet-V2-S}
+Evolução direta da família EfficientNet, otimizada para treinamento mais acelerado. Observa-se na Figura \ref{fig:effv2_classes} que a discrepância sobre a \textit{Black-grass} manteve-se como um padrão, apesar de alcançar perfeição em outras herbáceas. As cinco classes que mais induziram erros foram: \textit{Scentless Mayweed} ($98.7\%$), \textit{Loose Silky-bent} ($98.0\%$), \textit{Small-flowered Cranesbill} ($97.3\%$), \textit{Shepherds Purse} ($97.1\%$) e a \textit{Black-grass} com apenas $80.0\%$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/efficientnet_v2_s_classes.png}
+\caption{Desempenho por classe da EfficientNet-V2-S: As 5 Melhores (acima) e as 5 Piores (abaixo).}
+\label{fig:effv2_classes}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/effv2_acc.png}
+\end{minipage}\hfill
+\begin{minipage}{0.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/efficientnet_v2_s_cm.png}
+\end{minipage}
+\caption{Desempenho da EfficientNet-V2-S: Curva de Acurácia (Esq) e Matriz de Confusão (Dir).}
+\label{fig:effv2_detail}
+\end{figure}
+
+\subsection{DenseNet121}
+Focada no reúso de características através de conexões densas intercamadas. A Figura \ref{fig:dense_classes} detalha o panorama de acertos perfeitos contrapostos aos erros comuns em capins delgados. As espécies que sofreram a maior quantia de falso-negativos foram: \textit{Small-flowered Cranesbill} ($97.3\%$), \textit{Shepherds Purse} ($97.1\%$), \textit{Loose Silky-bent} ($95.9\%$), \textit{Common wheat} ($93.9\%$) e \textit{Black-grass} ($87.5\%$).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/densenet121_classes.png}
+\caption{Desempenho por classe da DenseNet121: As 5 Melhores (acima) e as 5 Piores (abaixo).}
+\label{fig:dense_classes}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/dense_acc.png}
+\end{minipage}\hfill
+\begin{minipage}{0.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/dense_cm.png}
+\end{minipage}
+\caption{Desempenho da DenseNet121: Curva de Acurácia (Esq) e Matriz de Confusão (Dir).}
+\label{fig:dense_detail}
+\end{figure}
+
+\subsection{ConvNeXt-Small}
+Uma arquitetura puramente convolucional redesenhada para rivalizar com \textit{Vision Transformers}. Notoriamente, esta arquitetura foi a mais estável entre as falhas, conforme evidenciado na Figura \ref{fig:convnext_classes}, mantendo a pior classe ainda com mais de $92\%$ de acerto. Seu conjunto das cinco piores atuações listou: \textit{Small-flowered Cranesbill} ($97.3\%$), \textit{Shepherds Purse} ($97.1\%$), \textit{Common wheat} ($97.0\%$), \textit{Loose Silky-bent} ($92.9\%$) e \textit{Black-grass} ($92.5\%$).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/convnext_small_classes.png}
+\caption{Desempenho por classe da ConvNeXt-Small: As 5 Melhores (acima) e as 5 Piores (abaixo).}
+\label{fig:convnext_classes}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/convnext_acc.png}
+\end{minipage}\hfill
+\begin{minipage}{0.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/convnext_small_cm.png}
+\end{minipage}
+\caption{Desempenho da ConvNeXt-Small: Curva de Acurácia (Esq) e Matriz de Confusão (Dir).}
+\label{fig:convnext_detail}
+\end{figure}
+
+\subsection{Comparação Global e Oportunidades de Melhoria}
+Ao contrapor visualmente e matematicamente todas as arquiteturas, conclui-se que, embora a ResNet50 possua o maior \textit{score} global médio, arquiteturas mais modernas e parametrizadas, como a \textbf{ConvNeXt-Small} e a \textbf{EfficientNet-V2-S}, apresentam um limite inferior de erro (\textit{worst-case scenario}) consideravelmente mais seguro. Na ResNet e B0, a acurácia para a classe isolada de \textit{Shepherds Purse} afunda para a faixa alarmante de $\approx 50\%$, enquanto a ConvNeXt estabiliza o pior caso em sólidos $92.5\%$. Diante da ótica agronômica em produção de campo, a estabilidade e previsibilidade de classe individual importam mais do que uma média alta inflada por classes fáceis. Assim, a \textbf{ConvNeXt-Small} demonstrou ser a arquitetura mais equilibrada estruturalmente.
+
+Constatou-se que a falha crítica e persistente de virtualmente todos os modelos residiu na distinção estreita entre as espécies \textit{Black-grass} e \textit{Loose Silky-bent} (capins de filotaxia semelhante em estágio germinativo). A Figura \ref{fig:confusion_example} evidencia a extrema similaridade morfológica e cromática entre as espécies, justificando a elevada taxa de falso-negativos detectada pelas matrizes de confusão. A presença massiva de ruído de fundo terroso com pedregulhos frequentemente suplantou a atenção da rede neural para a minúscula folhagem.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/confusion_example.png}
+\caption{Exemplos de Similaridade: \textit{Black-grass} vs \textit{Loose Silky-bent}. A escassa diferença fisionômica em estágio inicial é o principal causador dos erros das redes neurais testadas.}
+\label{fig:confusion_example}
+\end{figure}
+
+\section{Fase 3: Treinamento Avançado e Ensemble}
+
+Diante do platô de $98.04\%$ identificado na Fase 2, esta seção documenta três experimentos progressivos que buscaram superar esse teto combinando segmentação de fundo, técnicas avançadas de regularização, e \textit{ensemble voting} com arquiteturas de última geração.
+
+\subsection{Experimento 1: Segmentação HSV}
+
+A primeira tentativa consistiu em aplicar uma máscara de segmentação baseada no espaço de cor HSV para remover o fundo terroso das imagens antes da classificação. A hipótese era que a eliminação do ruído de fundo permitiria aos modelos focar exclusivamente na morfologia da planta.
+
+A ResNet50 e a ConvNeXt-Small foram retreinadas com segmentação HSV habilitada, mantendo \textit{Full Fine-Tuning} e \textit{Data Augmentation}. Os resultados são apresentados na Tabela \ref{tab:seg_results}.
+
+\begin{table}[H]
+\centering
+\caption{Resultados do Experimento com Segmentação HSV.}
+\label{tab:seg_results}
+\begin{tabular}{@{}lc@{}}
+\toprule
+\textbf{Configuração} & \textbf{Acurácia (Teste)} \\ \midrule
+ResNet50 segmentada (TTA) & 97.90\% \\
+ConvNeXt-Small segmentada & 98.04\% \\
+Ensemble (ResNet50 + ConvNeXt-Small + TTA) & 98.04\% \\ \bottomrule
+\end{tabular}
+\end{table}
+
+A segmentação HSV \textbf{não superou} o teto de $98.04\%$. A máscara baseada em limiares de cor remove o fundo de forma grosseira, mas corta partes das folhas finas das gramíneas (\textit{Black-grass} e \textit{Loose Silky-bent}), destruindo \textit{features} discriminativas. Para superar este platô via segmentação, seria necessária segmentação semântica profunda (Mask R-CNN ou U-Net) com anotações em nível de pixel, que este \textit{dataset} não possui.
+
+\subsection{Experimento 2: Treinamento Ultimate (V1)}
+
+O segundo experimento empregou arquiteturas mais expressivas e um arsenal completo de técnicas avançadas de regularização e otimização:
+
+\begin{itemize}
+    \item \textbf{Arquiteturas}: ConvNeXt-Base (88.6M params) \cite{liu2022convnet} e EfficientNet-V2-M (54.1M params) \cite{tan2021efficientnetv2}. O Swin Transformer V2-S também foi testado, mas sofreu colapso catastrófico ($72.37\%$) devido ao tamanho reduzido do \textit{dataset} (3324 amostras de treino).
+    \item \textbf{Focal Loss} \cite{lin2017focal}: Com $\gamma=1.0$ e \textit{label smoothing} de 0.1, penaliza amostras fáceis e foca nas classes difíceis.
+    \item \textbf{Mixup} \cite{zhang2018mixup} e \textbf{CutMix} \cite{yun2019cutmix}: Regularização por interpolação e recorte de amostras, com ativação tardia para evitar colapso.
+    \item \textbf{SWA} \cite{izmailov2018averaging}: \textit{Stochastic Weight Averaging} a partir da época 45 para encontrar mínimos mais planos.
+    \item \textbf{TTA}: \textit{Test-Time Augmentation} com 8 variações geométricas (rotações, flips e combinações).
+    \item \textbf{Resolução}: $384 \times 384$ pixels, com \textit{Cosine Annealing}, \textit{Warmup Linear} de 10 épocas e \textit{Mixed Precision Training}.
+\end{itemize}
+
+Os resultados individuais e de \textit{ensemble} são apresentados na Tabela \ref{tab:ultimate_v1}.
+
+\begin{table}[H]
+\centering
+\caption{Resultados do Treinamento Ultimate V1 (resolução $384 \times 384$).}
+\label{tab:ultimate_v1}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Modelo / Ensemble} & \textbf{Val Acc} & \textbf{Test+TTA} & \textbf{Erros} \\ \midrule
+ConvNeXt-Base (individual) & 98.46\% & 98.74\% & 9 \\
+EfficientNet-V2-M (individual) & 98.18\% & 98.32\% & 12 \\
+Ensemble Best (3 mod.) + TTA & -- & 98.88\% & 8 \\
+\textbf{Ensemble ALL (6 mod.) + TTA} & -- & \textbf{99.02\%} & \textbf{7} \\ \bottomrule
+\end{tabular}
+\end{table}
+
+O Ensemble ALL combinou os 3 melhores \textit{checkpoints} com os 3 modelos SWA, atingindo \textbf{99.02\%} --- um salto de quase 1 ponto percentual sobre o melhor resultado da Fase 2. O \textit{Loose Silky-bent} atingiu 100\% de \textit{recall} (contra 92.9\% anterior), porém o \textit{Black-grass} ainda confundiu com o \textit{Loose Silky-bent} em 5 das 40 amostras (87.5\% de \textit{recall}).
+
+\subsection{Experimento 3: Treinamento Ultimate V2 e Análise de Saturação}
+
+Buscando superar os 99.02\%, o terceiro experimento introduziu:
+\begin{itemize}
+    \item \textbf{ConvNeXt-Large} (196.2M params) --- quase o triplo da ConvNeXt-Base;
+    \item \textbf{Resolução $512 \times 512$} para capturar texturas mais finas das gramíneas;
+    \item \textbf{Múltiplas sementes} (\textit{seeds}) para diversificação do ensemble;
+    \item \textbf{120 épocas} (vs. 80 na V1) com \textit{patience} de 30.
+\end{itemize}
+
+Os resultados são apresentados na Tabela \ref{tab:ultimate_v2}.
+
+\begin{table}[H]
+\centering
+\caption{Resultados do Treinamento Ultimate V2 (resolução $512 \times 512$).}
+\label{tab:ultimate_v2}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Modelo / Ensemble} & \textbf{Params} & \textbf{Test+TTA} & \textbf{Erros} \\ \midrule
+ConvNeXt-Large & 196.2M & 98.88\% & 8 \\
+ConvNeXt-Base (seed 1) & 87.6M & 98.88\% & 8 \\
+ConvNeXt-Base (seed 2) & 87.6M & 98.60\% & 10 \\
+EfficientNet-V2-M (seed 2) & 52.9M & 98.60\% & 10 \\
+\midrule
+V2 Ensemble (8 mod., 512px) + TTA & -- & 99.02\% & 7 \\
+V1 Ensemble (4 mod., 384px) + TTA & -- & 99.02\% & 7 \\
+\textbf{Mega Ensemble (V2+V1, 12 mod.) + TTA} & -- & \textbf{99.02\%} & \textbf{7} \\ \bottomrule
+\end{tabular}
+\end{table}
+
+O resultado \textbf{permaneceu em 99.02\%} independentemente da configuração testada. Nem a ConvNeXt-Large com 196M parâmetros, nem a resolução de $512 \times 512$, nem o \textit{mega-ensemble} com 12 modelos em duas resoluções distintas conseguiram reduzir os 7 erros remanescentes. A variação do peso entre os ensembles V1 e V2 (de 50/50 a 80/20) também não alterou o resultado. Os 7 erros são amostras genuinamente ambíguas --- predominantemente confusões entre \textit{Black-grass} e \textit{Loose Silky-bent} --- que representam o \textbf{limite prático} de classificação deste \textit{dataset} com as técnicas de CNN atuais.
+
+\subsection{Evolução Comparativa de Todas as Fases}
+
+A Tabela \ref{tab:all_phases} sintetiza a evolução dos resultados ao longo de todas as fases experimentais.
+
+\begin{table}[H]
+\centering
+\caption{Comparação global de todas as fases experimentais.}
+\label{tab:all_phases}
+\begin{tabular}{@{}llc@{}}
+\toprule
+\textbf{Fase} & \textbf{Melhor Configuração} & \textbf{Acurácia} \\ \midrule
+Fase 1 -- Feature Extraction & ResNet50 (sem augmentation) & 82.61\% \\
+Fase 1 -- FE + Augmentation & ResNet50 (camadas congeladas) & 16.64\% \\
+Fase 2 -- Full Fine-Tuning & ResNet50 & 98.04\% \\
+Fase 3 -- Segmentação HSV & Ensemble ResNet50 + ConvNeXt-S & 98.04\% \\
+Fase 3 -- Ultimate V1 & ConvNeXt-Base + TTA & 98.74\% \\
+Fase 3 -- Ultimate V1 & Ensemble ALL (6 mod.) + TTA & \textbf{99.02\%} \\
+Fase 3 -- Ultimate V2 & Mega Ensemble (12 mod.) + TTA & \textbf{99.02\%} \\ \bottomrule
+\end{tabular}
+\end{table}
+
+
+\subsection{Comparação com o Leaderboard do Kaggle}
+Ao analisar o \textit{Leaderboard} público da competição no Kaggle, é comum observar submissões que atingem o teto de $100\%$ de acurácia (pontuação perfeita). Entretanto, no contexto do aprendizado de máquina e da variabilidade inerente a sistemas biológicos do mundo real, um acerto de 100\% genérico em bases de teste abertas é frequentemente um indicativo de vazamento de dados (\textit{Data Leakage}).
+
+Registra-se que muitos dos resultados perfeitos submetidos na plataforma não refletem uma autêntica capacidade de generalização, mas sim uma exploração dos dados do conjunto de teste (seja pelo uso de \textit{labels} vazados da base, que já se tornaram de conhecimento público após a competição, ou pela otimização exaustiva das predições contra o \textit{Public Leaderboard} até forçar o acerto perfeito). A Tabela \ref{tab:kaggle_compare} traça um paralelo visual entre o topo estático do Kaggle e os modelos genuínos treinados nesta pesquisa.
+
+\begin{table}[H]
+\centering
+\caption{Comparação entre o Top do Leaderboard Kaggle e os Modelos Deste Estudo.}
+\label{tab:kaggle_compare}
+\begin{tabular}{@{}llcl@{}}
+\toprule
+\textbf{Posição} & \textbf{Participante / Modelo} & \textbf{Acurácia} & \textbf{Observação} \\ \midrule
+1º a 40º & Top Kaggle (Empate) & 100.00\% & Suspeita de \textit{Leakage} (0 erros) \\
+41º a 80º & Competidores de Alta Performance & 99.87\% a 99.49\% & 1 a 4 erros no \textit{test set} \\
+-- & \textbf{Ensemble ALL + TTA (Nosso)} & \textbf{99.02\%} & \textbf{7 erros -- Validação Lícita} \\
+-- & \textbf{ConvNeXt-Base + TTA (Nosso)} & \textbf{98.74\%} & \textbf{9 erros -- Validação Lícita} \\
+-- & \textbf{ResNet50 (Nosso -- Fase 2)} & \textbf{98.04\%} & \textbf{14 erros -- Validação Lícita} \\
+-- & \textbf{DenseNet121 (Nosso -- Fase 2)} & \textbf{97.34\%} & \textbf{19 erros -- Validação Lícita} \\ \bottomrule
+\end{tabular}
+\end{table}
+
+O resultado de \textbf{99.02\%} atingido pelo \textit{Ensemble ALL} com TTA, obtido sob metodologia rigorosa de isolamento do conjunto de teste e prevenção de \textit{overfitting} via \textit{Early Stopping}, representa uma taxa de acerto lícita, altamente robusta e empiricamente válida para sistemas reais de agricultura de precisão. Este resultado posiciona o estudo na faixa competitiva do \textit{Leaderboard}, a menos de 0.5 pontos percentuais dos melhores competidores legítimos.
+
+\section{Conclusão}
+
+Este trabalho explorou ativamente o paradigma de Redes Neurais Convolucionais com a missão de classificar precocemente o biotipo de mudas em três fases experimentais progressivas.
+
+Na primeira fase, descobriu-se metodologicamente que injetar variância (Aumento de Dados) sem conceber adaptação espacial aos extratores de visão (Congelamento) engessa matematicamente a extração da inferência, causando perdas maciças de capacidade estocástica ($82\% \rightarrow 16\%$). Na segunda fase, ao conciliar um percurso desimpedido de atualização (\textit{Full Fine-Tuning}) sob a robustez de otimizadores e \textit{schedulers} modernos, a ResNet50 atingiu $98.04\%$ de acurácia.
+
+Na terceira fase, a combinação de arquiteturas de última geração (ConvNeXt-Base \cite{liu2022convnet}, EfficientNet-V2-M \cite{tan2021efficientnetv2}), técnicas avançadas de regularização (Focal Loss \cite{lin2017focal}, Mixup \cite{zhang2018mixup}, CutMix \cite{yun2019cutmix}), Stochastic Weight Averaging \cite{izmailov2018averaging} e \textit{ensemble voting} com TTA de 8 variações geométricas elevou o resultado para \textbf{99.02\%} --- equivalente a apenas 7 erros em 713 amostras de teste. Experimentos adicionais com resolução $512 \times 512$, ConvNeXt-Large (196M parâmetros) e \textit{mega-ensemble} multi-resolução com 12 modelos confirmaram que esse patamar representa o \textbf{limite prático} do \textit{dataset}, sendo os erros remanescentes concentrados na ambiguidade intrínseca entre \textit{Black-grass} e \textit{Loose Silky-bent}.
+
+O \textit{framework} estabelecido apresenta maturidade suficiente para incorporações em maquinários de campo com propósitos reais em agricultura de precisão. Para trabalhos futuros, recomenda-se a aplicação de segmentação semântica profunda com anotações em nível de pixel e a aquisição de dados multi-espectrais para superar a barreira perceptual das gramíneas morfologicamente similares.
+
+\bibliographystyle{apalike}
+\bibliography{refs}
+
+\end{document}

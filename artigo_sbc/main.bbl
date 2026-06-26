@@ -1,0 +1,85 @@
+\begin{thebibliography}{}
+
+\bibitem[He et~al., 2016]{he2016deep}
+He, K., Zhang, X., Ren, S., and Sun, J. (2016).
+\newblock Deep residual learning for image recognition.
+\newblock In {\em Proceedings of the IEEE conference on computer vision and
+  pattern recognition}, pages 770--778.
+
+\bibitem[Huang et~al., 2017]{huang2017densely}
+Huang, G., Liu, Z., Van Der~Maaten, L., and Weinberger, K.~Q. (2017).
+\newblock Densely connected convolutional networks.
+\newblock In {\em Proceedings of the IEEE conference on computer vision and
+  pattern recognition}, pages 4700--4708.
+
+\bibitem[Izmailov et~al., 2018]{izmailov2018averaging}
+Izmailov, P., Podoprikhin, D., Garipov, T., Vetrov, D., and Wilson, A.~G.
+  (2018).
+\newblock Averaging weights leads to wider optima and better generalization.
+\newblock {\em arXiv preprint arXiv:1803.05407}.
+
+\bibitem[Kaggle, 2017]{kaggle_dataset}
+Kaggle (2017).
+\newblock Plant seedlings classification.
+\newblock Acesso em: 23 jun. 2026.
+
+\bibitem[Lin et~al., 2017]{lin2017focal}
+Lin, T.-Y., Goyal, P., Girshick, R., He, K., and Doll{\'a}r, P. (2017).
+\newblock Focal loss for dense object detection.
+\newblock In {\em Proceedings of the IEEE International Conference on Computer
+  Vision}, pages 2980--2988.
+
+\bibitem[Liu et~al., 2022]{liu2022convnet}
+Liu, Z., Mao, H., Wu, C.-Y., Feichtenhofer, C., Darrell, T., and Xie, S.
+  (2022).
+\newblock A convnet for the 2020s.
+\newblock In {\em Proceedings of the IEEE/CVF Conference on Computer Vision and
+  Pattern Recognition}, pages 11976--11986.
+
+\bibitem[Loshchilov and Hutter, 2017]{loshchilov2017sgdr}
+Loshchilov, I. and Hutter, F. (2017).
+\newblock Sgdr: Stochastic gradient descent with warm restarts.
+\newblock In {\em International Conference on Learning Representations}.
+
+\bibitem[Loshchilov and Hutter, 2019]{loshchilov2019decoupled}
+Loshchilov, I. and Hutter, F. (2019).
+\newblock Decoupled weight decay regularization.
+\newblock In {\em International Conference on Learning Representations}.
+
+\bibitem[Sandler et~al., 2018]{sandler2018mobilenetv2}
+Sandler, M., Howard, A., Zhu, M., Zhmoginov, A., and Chen, L.-C. (2018).
+\newblock Mobilenetv2: Inverted residuals and linear bottlenecks.
+\newblock In {\em Proceedings of the IEEE conference on computer vision and
+  pattern recognition}, pages 4510--4520.
+
+\bibitem[Shorten and Khoshgoftaar, 2019]{shorten2019survey}
+Shorten, C. and Khoshgoftaar, T.~M. (2019).
+\newblock A survey on image data augmentation for deep learning.
+\newblock {\em Journal of big data}, 6(1):1--48.
+
+\bibitem[Tan and Le, 2019]{tan2019efficientnet}
+Tan, M. and Le, Q. (2019).
+\newblock Efficientnet: Rethinking model scaling for convolutional neural
+  networks.
+\newblock In {\em International conference on machine learning}, pages
+  6105--6114. PMLR.
+
+\bibitem[Tan and Le, 2021]{tan2021efficientnetv2}
+Tan, M. and Le, Q. (2021).
+\newblock Efficientnetv2: Smaller models and faster training.
+\newblock In {\em International Conference on Machine Learning}, pages
+  10096--10106. PMLR.
+
+\bibitem[Yun et~al., 2019]{yun2019cutmix}
+Yun, S., Han, D., Oh, S.~J., Chun, S., Choe, J., and Yoo, Y. (2019).
+\newblock Cutmix: Regularization strategy to train strong classifiers with
+  localizable features.
+\newblock In {\em Proceedings of the IEEE/CVF International Conference on
+  Computer Vision}, pages 6023--6032.
+
+\bibitem[Zhang et~al., 2018]{zhang2018mixup}
+Zhang, H., Cisse, M., Dauphin, Y.~N., and Lopez-Paz, D. (2018).
+\newblock mixup: Beyond empirical risk minimization.
+\newblock In {\em International Conference on Learning Representations}.
+
+\end{thebibliography}

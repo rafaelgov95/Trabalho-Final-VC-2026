@@ -1,0 +1,67 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{sbc-template}[2003/11/17 SBC Template]
+
+\RequirePackage[a4paper,top=3.5cm,left=3cm,right=3cm,bottom=2.5cm]{geometry}
+\RequirePackage{times}
+\RequirePackage{mathptmx}
+\RequirePackage{graphicx}
+\RequirePackage{url}
+
+\pagestyle{empty}
+
+% Title, author, address
+\def\address#1{\gdef\@address{#1}}
+\def\@address{}
+\def\email#1{\gdef\@email{#1}}
+\def\@email{}
+
+\renewcommand{\@maketitle}{%
+  \newpage
+  \null
+  \begin{center}%
+  \let \footnote \thanks
+    {\Large\bf \@title \par}%
+    \vskip 1.5em%
+    {\large
+      \lineskip .5em%
+      \begin{tabular}[t]{c}%
+        \@author
+      \end{tabular}\par}%
+    \vskip 1em%
+    {\normalsize \@address \par}%
+    \vskip 1em%
+    {\normalsize \tt \@email \par}%
+  \end{center}%
+  \par
+  \vskip 1.5em}
+
+\def\abstract{\if@twocolumn
+\section*{Abstract}
+\else \small
+\begin{center}
+{\bf Abstract\vspace{-.5em}\vspace{0pt}}
+\end{center}
+\quotation
+\fi}
+
+\def\endabstract{\if@twocolumn\else\endquotation\fi}
+
+\def\resumo{\if@twocolumn
+\section*{Resumo}
+\else \small
+\begin{center}
+{\bf Resumo\vspace{-.5em}\vspace{0pt}}
+\end{center}
+\quotation
+\fi}
+
+\def\endresumo{\if@twocolumn\else\endquotation\fi}
+
+\renewcommand\section{\@startsection {section}{1}{\z@}%
+                                   {-3.5ex \@plus -1ex \@minus -.2ex}%
+                                   {2.3ex \@plus.2ex}%
+                                   {\normalfont\large\bfseries}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}%
+                                     {-3.25ex\@plus -1ex \@minus -.2ex}%
+                                     {1.5ex \@plus .2ex}%
+                                     {\normalfont\normalsize\bfseries}}
